@@ -794,7 +794,7 @@ body {
 .second-btn      { background: #E24B4A; }
 .done-btn        { background: #185FA5; }
 .undo-btn        { background: #888780; }
-.pickup-done-btn { background: #1a6fa0; width: 100px; }
+.pickup-done-btn { background: #1a6fa0; width: 80px; }
 
 /* 宅轉門市 */
 .card-inner.cvs-card { background: #fffbeb; border-color: #fcd34d; }
