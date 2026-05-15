@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blackberry</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="app">
+    <!-- 左側側邊欄 -->
+    <div class="side-tabs">
+      <div class="side-tab active" id="side-tab-orders" onclick="switchTopTab('orders')">訂<br>單</div>
+      <div class="side-tab" id="side-tab-map" onclick="switchTopTab('map')">地<br>圖</div>
+      <div style="position:relative">
+        <div class="side-tab" id="side-tab-notify" onclick="switchTopTab('notify')">通<br>知</div>
+        <span id="notify-badge" style="writing-mode:horizontal-tb;display:none;position:absolute;top:-8px;right:-10px;background:#E24B4A;color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:11px;font-weight:700;line-height:20px;text-align:center;padding:0 5px;box-sizing:border-box;white-space:nowrap;z-index:99">0</span>
+      </div>
+    </div>
+
+    <!-- 右側主內容 -->
+    <div class="main-content">
+
+      <!-- 訂單 view -->
+      <div id="view-orders">
+        <div class="header">
+          <div class="tabs" style="flex:1">
+            <div class="tab active" id="tab-pending" onclick="switchTab('pending')">未處理</div>
+            <div class="tab" id="tab-done" onclick="switchTab('done')">已送達</div>
+          </div>
+          <button class="btn-edit" id="btn-edit" onclick="toggleEditMode()">編排訂單</button>
+        </div>
+        <div class="tab-indicator-bar">
+          <div class="tab-indicator" id="tab-indicator"></div>
+        </div>
+        <div class="order-list" id="order-list"></div>
+      </div>
+
+      <!-- 地圖 view -->
+      <div id="view-map" style="display:none;flex-direction:column">
+        <div class="header">
+          <span class="header-title">地圖</span>
+        </div>
+        <div id="map"></div>
+        <div class="map-controls">
+          <button class="btn-confirm" id="btn-simulate" onclick="startSimulation()" disabled style="background:#aaa">路線規劃中...</button>
+          <button class="btn-confirm" id="btn-pause" onclick="pauseSimulation()" style="display:none;background:#BA7517">暫停</button>
+          <button class="btn-confirm" id="btn-restart" onclick="stopSimulation()" style="display:none;background:#E24B4A">結束</button>
+          <span style="font-size:12px;color:#666">🐢</span>
+          <input type="range" id="speed-slider" min="1" max="5" value="3" step="1" oninput="speedLevel=parseInt(this.value)" style="width:80px;cursor:pointer">
+          <span style="font-size:12px;color:#666">🐇</span>
+          <span class="map-status" id="map-status">座標載入完成，規劃路線中...</span>
+        </div>
+      </div>
+
+      <!-- 通知 view -->
+      <div id="view-notify" style="display:none;flex-direction:column">
+        <div class="header">
+          <span class="header-title">通知</span>
+          <button class="btn-edit" onclick="clearNotifyBadge()" style="font-size:12px">全部已讀</button>
+        </div>
+        <div id="notify-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 收貨到達通知 overlay -->
+  <div class="notify-overlay" id="notify-overlay">
+    <div class="notify-box">
+      <div class="notify-title">已回到集運中心</div>
+      <div class="notify-desc">收貨訂單已載入，可開始第二趟</div>
+      <button class="btn-confirm" onclick="document.getElementById('notify-overlay').classList.remove('active')" style="width:100%;margin-top:16px">確認</button>
+    </div>
+  </div>
+
+  <!-- 詳細訂單 Overlay -->
+  <div class="detail-overlay" id="detail-overlay">
+    <div class="detail-overlay-content">
+      <div class="header">
+        <button class="btn-back" onclick="closeDetail()">&#8592;</button>
+        <span class="header-title">詳細訂單</span>
+        <span style="width:48px"></span>
+      </div>
+      <div id="detail-overlay-body" style="padding:16px;flex:1;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <script src="orders.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const START_POINTS = [
+      { lat: 23.0185, lng: 120.2195 },
+      { lat: 22.9930, lng: 120.1985 },
+      { lat: 23.0050, lng: 120.2350 },
+    ];
+    const origin = START_POINTS[Math.floor(Math.random() * START_POINTS.length)];
+    const ZONE_COLORS = { A:'#185FA5', B:'#993556', C:'#639922', D:'#BA7517', E:'#7B3FA0', F:'#1A8A8A' };
+
+    // ===== 通知系統 =====
+    let notifyUnread = 0;
+    const notifiedOrders = new Set();
+
+    function playNotifySound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        o1.connect(gain); o2.connect(gain); gain.connect(ctx.destination);
+        o1.frequency.setValueAtTime(880, ctx.currentTime);
+        o1.frequency.setValueAtTime(1100, ctx.currentTime + 0.1);
+        o2.frequency.setValueAtTime(660, ctx.currentTime);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        o1.start(ctx.currentTime); o1.stop(ctx.currentTime + 0.3);
+        o2.start(ctx.currentTime); o2.stop(ctx.currentTime + 0.15);
+      } catch(e) {}
+    }
+
+    function addNotification(order, result) {
+      const currentView = document.getElementById('view-notify').style.display;
+      if (currentView !== 'flex') {
+        notifyUnread++;
+        const badge = document.getElementById('notify-badge');
+        badge.style.display = 'flex';
+        badge.textContent = notifyUnread;
+      }
+
+      const resultMap = {
+        'home':  { label: '我在家，直接配送', color: '#2ecc71', icon: '🏠' },
+        'cvs':   { label: '宅轉門市',         color: '#f59e0b', icon: '🏪' },
+        'retry': { label: '改約時間，二迴轉', color: '#E24B4A', icon: '📅' },
+        'none':  { label: '未回應',            color: '#aaa',    icon: '📵' },
+      };
+      const r = resultMap[result] || resultMap['none'];
+      const now = new Date();
+      const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+      const displayId = order.displayId || order.id;
+
+      const item = document.createElement('div');
+      item.style.cssText = 'background:#fff;border:1px solid #e8e8e8;border-radius:12px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer';
+      item.innerHTML =
+        '<div style="display:flex;align-items:center;gap:12px">'
+        + '<span style="font-size:18px;font-weight:700;color:#111">' + displayId + '</span>'
+        + '<span style="font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;background:' + r.color + '22;color:' + r.color + '">' + r.icon + ' ' + r.label + '</span>'
+        + '</div>'
+        + '<span style="font-size:12px;color:#999">' + time + '</span>';
+
+      item.addEventListener('click', () => {
+        goToNotifyDetail(order, r);
+        // 標記此則已讀
+        if (!item.dataset.read) {
+          item.dataset.read = 'true';
+          notifyUnread = Math.max(0, notifyUnread - 1);
+          const badge = document.getElementById('notify-badge');
+          if (notifyUnread === 0) {
+            badge.style.display = 'none';
+          } else {
+            badge.textContent = notifyUnread;
+          }
+        }
+      });
+      item.dataset.orderId = order.id;
+
+      const list = document.getElementById('notify-list');
+      list.insertBefore(item, list.firstChild);
+      playNotifySound();
+    }
+
+    function updateNotifyList() {
+      const list = document.getElementById('notify-list');
+      const items = Array.from(list.children);
+      const hasPickup = allOrders.some(o => o.type === 'pickup');
+      const active = [], done = [];
+      let unreadActive = 0;
+      items.forEach(item => {
+        const orderId = item.dataset.orderId;
+        const order = allOrders.find(o => o.id === orderId);
+        const isDone = order && (
+          order.status === 'done' ||
+          (order.absent && hasPickup)
+        );
+        if (isDone) {
+          item.style.opacity = '0.4';
+          item.style.filter = 'grayscale(100%)';
+          done.push(item);
+        } else {
+          item.style.opacity = '1';
+          item.style.filter = 'none';
+          active.push(item);
+          if (!item.dataset.read) unreadActive++;
+        }
+      });
+      // 用移動而不是清空，保留event listener
+      active.forEach(i => list.appendChild(i));
+      done.forEach(i => list.appendChild(i));
+
+      // 更新badge
+      const currentView = document.getElementById('view-notify').style.display;
+      const badge = document.getElementById('notify-badge');
+      if (unreadActive > 0 && currentView !== 'flex') {
+        badge.style.display = 'flex';
+        badge.textContent = unreadActive;
+      } else if (unreadActive === 0) {
+        badge.style.display = 'none';
+      }
+      notifyUnread = unreadActive;
+    }
+
+    function goToNotifyDetail(order, r) {
+      const tagColors = {
+        '易碎': { bg: '#fff0f0', color: '#c0392b' },
+        '冷凍': { bg: '#e8f4fd', color: '#1a6fa0' },
+        '冷藏': { bg: '#e8f4fd', color: '#1a6fa0' },
+        '貴重': { bg: '#fff8e1', color: '#8a6200' },
+        '普通': { bg: '#f0f0f0', color: '#555' },
+      };
+      const tagStyle = tagColors[order.tag] || { bg: '#f0f0f0', color: '#555' };
+      const timeLabel = order.timeslot === 'am' ? '上午到（13:00 前）' : '下午到（13:00 後）';
+      const displayId = order.displayId || order.id;
+
+      document.getElementById('detail-overlay-body').innerHTML = `
+        <div style="background:${r.color}15;border:2px solid ${r.color};border-radius:12px;padding:16px;margin-bottom:16px;text-align:center">
+          <div style="font-size:28px;margin-bottom:6px">${r.icon}</div>
+          <div style="font-size:18px;font-weight:700;color:${r.color}">${r.label}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+          <div class="d-cell"><div class="d-label">貨號</div><div class="d-val">${displayId}</div></div>
+          <div class="d-cell"><div class="d-label">件數</div><div class="d-val">${order.count} 件</div></div>
+        </div>
+        <div class="d-cell big" style="margin-bottom:12px">
+          <div class="d-label">收件人</div><div class="d-val name">${order.name}</div>
+        </div>
+        <div class="d-cell big" style="margin-bottom:12px">
+          <div class="d-label">地址</div><div class="d-val">${order.address}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+          <div class="d-cell"><div class="d-label">電話</div><div class="d-val">${order.phone}</div></div>
+          <div class="d-cell"><div class="d-label">貨物屬性</div>
+            <div style="margin-top:6px"><span class="detail-tag" style="background:${tagStyle.bg};color:${tagStyle.color}">${order.tag}</span></div>
+          </div>
+        </div>
+        <div class="d-cell big">
+          <div class="d-label">希望到達時段</div><div class="d-val">${timeLabel}</div>
+        </div>
+      `;
+      document.getElementById('detail-overlay').classList.add('active');
+    }
+
+    function clearNotifyBadge() {
+      notifyUnread = 0;
+      const badge = document.getElementById('notify-badge');
+      badge.style.display = 'none';
+    }
+
+    function checkAndSendNotifications() {
+      const pending = orders.filter(o => o.status === 'pending' && !o.absent && !o.cvs_redirect && o.type !== 'pickup');
+      if (pending.length < 3) return;
+      const target = pending[2];
+      if (!target || notifiedOrders.has(target.id)) return;
+      notifiedOrders.add(target.id);
+
+      const seen = Math.random() < 0.5;
+      if (!seen) {
+        return; // 未回應不進通知欄
+      }
+
+      const rand = Math.random();
+      if (rand < 0.5) {
+        target.willBeHome = true;
+        addNotification(target, 'home');
+      } else if (rand < 0.75) {
+        cvsRedirect(target.id);
+        addNotification(target, 'cvs');
+        lastRenderHash = '';
+        renderOrders();
+      } else {
+        target.absent = true;
+        target.passed = true;
+        target.nearby = false;
+        addNotification(target, 'retry');
+        lastRenderHash = '';
+        renderOrders();
+      }
+    }
+
+    // ===== switchTopTab =====
+    function switchTopTab(tab) {
+      document.getElementById('view-orders').style.display = tab === 'orders' ? 'block' : 'none';
+      document.getElementById('view-map').style.display = tab === 'map' ? 'flex' : 'none';
+      document.getElementById('view-notify').style.display = tab === 'notify' ? 'flex' : 'none';
+      document.querySelectorAll('.side-tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('side-tab-' + tab).classList.add('active');
+      document.getElementById('btn-edit').style.display = tab === 'orders' ? 'block' : 'none';
+      if (tab === 'notify') clearNotifyBadge();
+    }
+
+    // ===== 地圖 =====
+    function initMap() {
+      window.gmap = new google.maps.Map(document.getElementById('map'), {
+        zoom: 13, center: origin, disableDefaultUI: true, zoomControl: true,
+      });
+      new google.maps.Marker({
+        position: origin, map: window.gmap,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor:'#888780', fillOpacity:1, strokeColor:'#fff', strokeWeight:2 },
+      });
+      allOrders.forEach(order => {
+        order.latlng = new google.maps.LatLng(order.lat, order.lng);
+        order.marker = new google.maps.Marker({
+          position: order.latlng, map: window.gmap, title: order.name,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 6,
+            fillColor: ZONE_COLORS[order.zone] || '#185FA5', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }
+        });
+      });
+      document.getElementById('map-status').textContent = '座標載入完成，規劃路線中...';
+      planRoute();
+    }
+
+    function planRoute() {
+      const zoneOrder = ['A','B','C','D','E','F'];
+      const activeOrders = allOrders.filter(o => o.status === 'pending' || o.absent);
+      const sorted = [];
+      zoneOrder.forEach(zone => activeOrders.filter(o => o.zone === zone).forEach(o => sorted.push(o)));
+      if (sorted.length === 0) return;
+
+      const batches = [];
+      zoneOrder.forEach(zone => {
+        const zo = sorted.filter(o => o.zone === zone);
+        if (zo.length > 0) batches.push(zo);
+      });
+
+      const directionsService = new google.maps.DirectionsService();
+      const batchPaths = new Array(batches.length).fill(null);
+
+      function processBatch(bi) {
+        if (bi >= batches.length) { finalizeRoute(sorted, batchPaths); return; }
+        const batch = batches[bi];
+        const bOrigin = bi === 0 ? origin : { lat: batches[bi-1][batches[bi-1].length-1].lat, lng: batches[bi-1][batches[bi-1].length-1].lng };
+        const bDest = { lat: batch[batch.length-1].lat, lng: batch[batch.length-1].lng };
+        const wps = batch.slice(0, batch.length-1).map(o => ({ location: { lat: o.lat, lng: o.lng }, stopover: true }));
+        document.getElementById('map-status').textContent = '規劃第 ' + (bi+1) + ' / ' + batches.length + ' 段路線...';
+        directionsService.route({
+          origin: bOrigin, destination: bDest, waypoints: wps,
+          travelMode: google.maps.TravelMode.DRIVING, optimizeWaypoints: false,
+        }, (result, status) => {
+          if (status === 'OK') {
+            const path = [];
+            result.routes[0].legs.forEach(leg => leg.steps.forEach(step => step.path.forEach(pt => path.push({ lat: pt.lat(), lng: pt.lng() }))));
+            batchPaths[bi] = path;
+            new google.maps.Polyline({ path, geodesic: true, strokeColor: ZONE_COLORS[batches[bi][0].zone] || '#993556', strokeOpacity: 0.6, strokeWeight: 4, map: window.gmap });
+          } else {
+            batchPaths[bi] = [];
+          }
+          setTimeout(() => processBatch(bi + 1), 300);
+        });
+      }
+      processBatch(0);
+    }
+
+    function finalizeRoute(sorted, batchPaths) {
+      window.simPath = [];
+      batchPaths.forEach(path => { if (path && path.length > 0) path.forEach(pt => window.simPath.push(pt)); });
+      if (window.simPath.length === 0) { document.getElementById('map-status').textContent = '路線規劃失敗，請重新整理'; return; }
+      sorted.forEach(order => {
+        let bestIndex = 0, bestDist = Infinity;
+        window.simPath.forEach((pt, i) => {
+          const d = Math.hypot(pt.lat - order.lat, pt.lng - order.lng);
+          if (d < bestDist) { bestDist = d; bestIndex = i; }
+        });
+        order.pathIndex = bestIndex;
+      });
+      if (!window.carMarker) {
+        window.carMarker = new google.maps.Marker({
+          position: window.simPath[0], map: window.gmap,
+          icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 6, fillColor: '#E24B4A', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }
+        });
+      } else {
+        window.carMarker.setPosition(window.simPath[0]);
+      }
+      const btn = document.getElementById('btn-simulate');
+      btn.disabled = false;
+      if (btn.textContent !== '開始第二趟') {
+        btn.style.background = '#111';
+        btn.textContent = '開始模擬';
+        document.getElementById('map-status').textContent = '路線規劃完成，點開始模擬';
+      } else {
+        document.getElementById('map-status').textContent = '路線規劃完成，點開始第二趟';
+      }
+    }
+
+    // ===== 模擬 =====
+    window.simStepIndex = 0;
+    window.simPaused = false;
+    window.simAccumulated = 0;
+    window.simRunning = false;
+    window.simAnimFrame = null;
+    const MS_PER_STEP = 50;
+    let speedLevel = 3;
+    const speedMap = { 1: 3, 2: 7, 3: 15, 4: 25, 5: 40 };
+
+    function changeSpeed(val) { speedLevel = parseInt(val); }
+
+    function resetMarker(order) {
+      if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: ZONE_COLORS[order.zone] || '#185FA5', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+    }
+
+    function checkDelivery(idx) {
+      allOrders.forEach(order => {
+        if (order.status !== 'pending' || order.passed || order.pathIndex === undefined) return;
+        if (idx >= order.pathIndex) {
+          order.passed = true;
+          order.nearby = false;
+          if (order.type === 'pickup') {
+            order.status = 'done';
+            if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#1a6fa0', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+          } else if (order.absent) {
+            order.status = 'done';
+            if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#639922', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+          } else if (order.cvs_redirect) {
+            order.status = 'done';
+            if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#f59e0b', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+          } else if (order.willBeHome) {
+            order.status = 'done';
+            if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#639922', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+          } else {
+            if (Math.random() < 0.3) {
+              order.absent = true;
+              if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#E24B4A', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+            } else {
+              order.status = 'done';
+              if (order.marker) order.marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#639922', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+            }
+          }
+        }
+      });
+    }
+
+    function updateNearby(pos) {
+      let closestId = null, closestDist = Infinity;
+      allOrders.forEach(order => {
+        if (order.status !== 'pending') return;
+        const d = Math.hypot(order.lat - pos.lat, order.lng - pos.lng);
+        if (d < closestDist) { closestDist = d; closestId = order.id; }
+      });
+      allOrders.forEach(o => o.nearby = false);
+      if (closestId) {
+        const order = allOrders.find(o => o.id === closestId);
+        if (order) { order.nearby = true; document.getElementById('map-status').textContent = '接近：' + order.name + ' ' + order.address.replace('台南市',''); }
+      } else {
+        document.getElementById('map-status').textContent = '行駛中...';
+      }
+      renderOrders();
+      updateNotifyList();
+    }
+
+    function doAnimate(ts) {
+      if (!window.simRunning || window.simPaused) return;
+      if (!window.simLastTime) window.simLastTime = ts;
+      window.simAccumulated += ts - window.simLastTime;
+      window.simLastTime = ts;
+
+      const path = window.simPath;
+      while (window.simAccumulated >= MS_PER_STEP && window.simStepIndex < path.length) {
+        window.simAccumulated -= MS_PER_STEP;
+        window.simStepIndex = Math.min(window.simStepIndex + speedMap[speedLevel], path.length);
+        checkDelivery(window.simStepIndex);
+      }
+
+      if (window.simStepIndex >= path.length) {
+        window.simRunning = false;
+        window.simAnimFrame = null;
+        document.getElementById('btn-pause').style.display = 'none';
+        document.getElementById('btn-restart').style.display = 'none';
+        allOrders.forEach(o => o.nearby = false);
+
+        const hasPickup = allOrders.some(o => o.type === 'pickup');
+        if (!hasPickup) {
+          // 宅轉訂單強制標為done
+          allOrders.forEach(o => {
+            if (o.cvs_redirect && o.status !== 'done') {
+              o.status = 'done';
+              o.passed = true;
+            }
+          });
+          const pickupOrders = allPickupOrders.map(o => Object.assign({}, o));
+          pickupOrders.forEach(o => allOrders.push(o));
+          orders = allOrders;
+
+          const zoneOrder = ['A','B','C','D','E','F'];
+          const pending = orders.filter(o => o.status === 'pending' || o.absent);
+          pending.sort((a, b) => zoneOrder.indexOf(a.zone) - zoneOrder.indexOf(b.zone));
+          const done = orders.filter(o => o.status === 'done' && !o.absent);
+          orders = [...pending, ...done];
+          allOrders.length = 0;
+          orders.forEach(o => allOrders.push(o));
+
+          window.simStepIndex = 0;
+          window.simAccumulated = 0;
+          window.simLastTime = null;
+
+          document.getElementById('btn-simulate').textContent = '開始第二趟';
+          document.getElementById('btn-simulate').style.background = '#1a6fa0';
+          document.getElementById('map-status').textContent = '已回到集運中心，規劃第二趟路線...';
+          document.getElementById('notify-overlay').classList.add('active');
+          updateNotifyList();
+          planRoute();
+          currentTab = 'pending';
+          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+          document.getElementById('tab-pending').classList.add('active');
+          document.getElementById('tab-indicator').style.left = '0%';
+        } else {
+          // 第二趟結束，重置所有狀態
+          const deliveryOnly = allOrders.filter(o => o.type !== 'pickup');
+          allOrders.length = 0;
+          deliveryOnly.forEach(o => allOrders.push(o));
+          allOrders.forEach(order => {
+            order.status = 'pending';
+            order.absent = false;
+            order.passed = false;
+            order.nearby = false;
+            order.pinned = false;
+            order.cvs_redirect = false;
+            order.willBeHome = false;
+            resetMarker(order);
+          });
+          window.simStepIndex = 0;
+          window.simAccumulated = 0;
+          window.simLastTime = null;
+          notifiedOrders.clear();
+          document.getElementById('notify-list').innerHTML = '';
+          clearNotifyBadge();
+          document.getElementById('btn-simulate').textContent = '開始模擬';
+          document.getElementById('btn-simulate').style.background = '#aaa';
+          document.getElementById('btn-simulate').disabled = true;
+          document.getElementById('btn-simulate').style.display = 'inline-block';
+          document.getElementById('btn-pause').style.display = 'none';
+          document.getElementById('btn-restart').style.display = 'none';
+          document.getElementById('map-status').textContent = '全部完成！重新規劃路線中...';
+          resetOrders();
+          planRoute();
+        }
+        lastRenderHash = '';
+        renderOrders();
+        return;
+      }
+
+      const cur = path[window.simStepIndex], next = path[Math.min(window.simStepIndex+1, path.length-1)];
+      const t = (window.simAccumulated % MS_PER_STEP) / MS_PER_STEP;
+      const pos = { lat: cur.lat + (next.lat - cur.lat) * t, lng: cur.lng + (next.lng - cur.lng) * t };
+      window.carMarker.setPosition(pos);
+      updateNearby(pos);
+      checkAndSendNotifications();
+      window.simAnimFrame = requestAnimationFrame(doAnimate);
+    }
+
+    function startSimulation() {
+      if (window.simRunning || !window.simPath) return;
+      orders = allOrders;
+
+      // 如果有收貨訂單，代表是第二趟，清掉反灰的通知，重置二迴轉訂單的passed
+      const hasPickup = allOrders.some(o => o.type === 'pickup');
+      if (hasPickup) {
+        allOrders.forEach(o => {
+          if (o.absent) o.passed = false;
+        });
+        const list = document.getElementById('notify-list');
+        Array.from(list.children).forEach(item => {
+          if (item.style.opacity === '0.4') item.remove();
+        });
+      }
+
+      window.simRunning = true;
+      window.simPaused = false;
+      window.simLastTime = null;
+      document.getElementById('btn-simulate').textContent = '模擬中';
+      document.getElementById('btn-simulate').style.background = '#aaa';
+      document.getElementById('btn-pause').style.display = 'inline-block';
+      document.getElementById('btn-restart').style.display = 'inline-block';
+      window.simAnimFrame = requestAnimationFrame(doAnimate);
+    }
+
+    function pauseSimulation() {
+      if (!window.simRunning) return;
+      window.simPaused = !window.simPaused;
+      const btn = document.getElementById('btn-pause');
+      if (window.simPaused) {
+        btn.textContent = '繼續';
+        document.getElementById('map-status').textContent = '已暫停';
+        if (window.simAnimFrame) { cancelAnimationFrame(window.simAnimFrame); window.simAnimFrame = null; }
+      } else {
+        btn.textContent = '暫停';
+        window.simLastTime = null;
+        window.simAnimFrame = requestAnimationFrame(doAnimate);
+      }
+    }
+
+    function stopSimulation() {
+      window.simRunning = false;
+      window.simPaused = false;
+      if (window.simAnimFrame) { cancelAnimationFrame(window.simAnimFrame); window.simAnimFrame = null; }
+      window.simStepIndex = 0;
+      window.simAccumulated = 0;
+      window.simLastTime = null;
+      const deliveryOnly = allOrders.filter(o => o.type !== 'pickup');
+      allOrders.length = 0;
+      deliveryOnly.forEach(o => allOrders.push(o));
+      orders = allOrders;
+      allOrders.forEach(order => {
+        order.status = 'pending';
+        order.absent = false;
+        order.passed = false;
+        order.nearby = false;
+        order.pinned = false;
+        order.cvs_redirect = false;
+        order.willBeHome = false;
+        resetMarker(order);
+      });
+      if (window.carMarker) window.carMarker.setPosition(window.simPath[0]);
+      document.getElementById('btn-simulate').textContent = '開始模擬';
+      document.getElementById('btn-simulate').style.background = '#111';
+      document.getElementById('btn-simulate').disabled = false;
+      document.getElementById('btn-pause').textContent = '暫停';
+      document.getElementById('btn-pause').style.display = 'none';
+      document.getElementById('btn-restart').style.display = 'none';
+      document.getElementById('map-status').textContent = '已結束，點開始模擬重跑';
+      notifiedOrders.clear();
+      document.getElementById('notify-list').innerHTML = '';
+      clearNotifyBadge();
+      lastRenderHash = '';
+      resetOrders();
+      planRoute();
+    }
+  </script>
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDDn9Sq5cTUP_5mP5Ih2Zjbb2f6wp-kzbU&callback=initMap&language=zh-TW"></script>
+</body>
+</html>

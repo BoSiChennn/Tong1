@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>詳細訂單</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app" style="flex-direction:column">
+
+    <div class="header">
+      <button class="btn-back" onclick="history.back()">&#8592;</button>
+      <span class="header-title">詳細訂單</span>
+      <span style="width:48px"></span>
+    </div>
+
+    <div id="detail-page" style="padding:16px;flex:1"></div>
+
+  </div>
+
+  <script src="orders.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    const order = allOrders.find(o => o.id === id);
+    const page = document.getElementById('detail-page');
+
+    if (!order) {
+      page.innerHTML = '<div class="empty-msg">找不到此訂單</div>';
+    } else {
+      const tagColors = {
+        '易碎': { bg: '#fff0f0', color: '#c0392b' },
+        '冷凍': { bg: '#e8f4fd', color: '#1a6fa0' },
+        '冷藏': { bg: '#e8f4fd', color: '#1a6fa0' },
+        '貴重': { bg: '#fff8e1', color: '#8a6200' },
+        '普通': { bg: '#f0f0f0', color: '#555' },
+      };
+      const tagStyle = tagColors[order.tag] || { bg: '#f0f0f0', color: '#555' };
+      const timeLabel = order.timeslot === 'am' ? '上午到（13:00 前）' : '下午到（13:00 後）';
+      const displayId = order.displayId || order.id;
+
+      page.innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+          <div class="d-cell">
+            <div class="d-label">貨號</div>
+            <div class="d-val">${displayId}</div>
+          </div>
+          <div class="d-cell">
+            <div class="d-label">件數</div>
+            <div class="d-val">${order.count} 件</div>
+          </div>
+        </div>
+
+        <div class="d-cell big" style="margin-bottom:12px">
+          <div class="d-label">收件人</div>
+          <div class="d-val name">${order.name}</div>
+        </div>
+
+        <div class="d-cell big" style="margin-bottom:12px">
+          <div class="d-label">地址</div>
+          <div class="d-val">${order.address}</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+          <div class="d-cell">
+            <div class="d-label">電話</div>
+            <div class="d-val">${order.phone}</div>
+          </div>
+          <div class="d-cell">
+            <div class="d-label">貨物屬性</div>
+            <div style="margin-top:6px">
+              <span class="detail-tag" style="background:${tagStyle.bg};color:${tagStyle.color}">${order.tag}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-cell big" style="margin-bottom:12px">
+          <div class="d-label">希望到達時段</div>
+          <div class="d-val">${timeLabel}</div>
+        </div>
+
+        ${order.note ? `
+        <div class="d-cell big">
+          <div class="d-label">備註</div>
+          <div class="d-val" style="background:#fafafa;padding:12px;border-radius:8px;margin-top:6px">${order.note}</div>
+        </div>` : ''}
+      `;
+    }
+  </script>
+</body>
+</html>

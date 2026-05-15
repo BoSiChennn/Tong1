@@ -1,0 +1,68 @@
+const ZONE_MAP = { A: '中西區', B: '南區', C: '安平區', D: '北區', E: '東區', F: '仁德區' };
+
+const allOrders = [
+  // A 中西區
+  { id: '73442A_0', displayId: '73442A', name: '王小明', cvs: '7-ELEVEN水仙宮門市', cvsLat: 22.9968, cvsLng: 120.2012,  address: '台南市中西區民族路一段52號',   phone: '0912-345-678', count: 2, tag: '易碎', timeslot: 'am', note: '請輕放',   zone: 'A', lat: 22.9988, lng: 120.2018, status: 'pending', nearby: false },
+  { id: '73442A_1', displayId: '73442A', name: '張雅婷', cvs: '7-ELEVEN綜合門市', cvsLat: 22.9972, cvsLng: 120.2045,  address: '台南市中西區永福路二段89號',   phone: '0945-678-901', count: 1, tag: '貴重', timeslot: 'pm', note: '需本人',   zone: 'A', lat: 22.9968, lng: 120.2030, status: 'pending', nearby: false },
+  { id: '73442A_2', displayId: '73442A', name: '陳建志', cvs: '7-ELEVEN赤崁門市', cvsLat: 22.9975, cvsLng: 120.2060,  address: '台南市中西區西門路一段130號',  phone: '0923-111-222', count: 3, tag: '普通', timeslot: 'am', note: '',         zone: 'A', lat: 22.9978, lng: 120.2005, status: 'pending', nearby: false },
+  { id: '73442A_3', displayId: '73442A', name: '林美華', cvs: '7-ELEVEN友愛門市', cvsLat: 22.9948, cvsLng: 120.2012,  address: '台南市中西區開山路22號',        phone: '0934-222-333', count: 1, tag: '冷藏', timeslot: 'am', note: '',         zone: 'A', lat: 22.9958, lng: 120.2040, status: 'pending', nearby: false },
+  { id: '73442A_4', displayId: '73442A', name: '黃志豪', cvs: '7-ELEVEN康樂門市', cvsLat: 22.9935, cvsLng: 120.1998,  address: '台南市中西區忠義路二段68號',   phone: '0956-333-444', count: 2, tag: '普通', timeslot: 'pm', note: '',         zone: 'A', lat: 22.9972, lng: 120.2048, status: 'pending', nearby: false },
+  { id: '73442A_5', displayId: '73442A', name: '吳淑芬', cvs: '7-ELEVEN保安門市', cvsLat: 22.9930, cvsLng: 120.2005,  address: '台南市中西區友愛街55號',        phone: '0967-444-555', count: 1, tag: '易碎', timeslot: 'am', note: '勿倒置', zone: 'A', lat: 22.9948, lng: 120.2012, status: 'pending', nearby: false },
+  { id: '73442A_6', displayId: '73442A', name: '鄭文凱', cvs: '7-ELEVEN唯勝門市', cvsLat: 22.9972, cvsLng: 120.2015,  address: '台南市中西區保安路一段12號',   phone: '0978-555-666', count: 2, tag: '普通', timeslot: 'pm', note: '',         zone: 'A', lat: 22.9935, lng: 120.2005, status: 'pending', nearby: false },
+  { id: '73442A_7', displayId: '73442A', name: '許雅惠', cvs: '7-ELEVEN民生門市', cvsLat: 22.9960, cvsLng: 120.2050,  address: '台南市中西區民生路一段77號',   phone: '0989-666-777', count: 1, tag: '貴重', timeslot: 'am', note: '',         zone: 'A', lat: 22.9962, lng: 120.2058, status: 'pending', nearby: false },
+  // B 南區
+  { id: '73442B_8', displayId: '73442B', name: '李建國',  address: '台南市南區健康路一段180號',    phone: '0956-789-012', count: 2, tag: '冷藏', timeslot: 'am', note: '',         zone: 'B', lat: 22.9820, lng: 120.2080, status: 'pending', nearby: false },
+  { id: '73442B_9', displayId: '73442B', name: '洪志豪',  address: '台南市南區大同路二段255號',    phone: '0923-123-456', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'B', lat: 22.9788, lng: 120.2095, status: 'pending', nearby: false },
+  { id: '73442B_10', displayId: '73442B', name: '林雅婷',  address: '台南市南區體育路45號',          phone: '0934-234-567', count: 3, tag: '易碎', timeslot: 'am', note: '',         zone: 'B', lat: 22.9850, lng: 120.2115, status: 'pending', nearby: false },
+  { id: '73442B_11', displayId: '73442B', name: '王建明',  address: '台南市南區新興路88號',          phone: '0945-345-678', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'B', lat: 22.9760, lng: 120.2060, status: 'pending', nearby: false },
+  { id: '73442B_12', displayId: '73442B', name: '陳淑芬',  address: '台南市南區金華路四段120號',    phone: '0956-456-789', count: 2, tag: '貴重', timeslot: 'am', note: '需本人', zone: 'B', lat: 22.9740, lng: 120.2040, status: 'pending', nearby: false },
+  { id: '73442B_13', displayId: '73442B', name: '張文凱',  address: '台南市南區國民路65號',          phone: '0967-567-890', count: 1, tag: '冷凍', timeslot: 'pm', note: '',         zone: 'B', lat: 22.9800, lng: 120.2130, status: 'pending', nearby: false },
+  { id: '73442B_14', displayId: '73442B', name: '許淑娟',  address: '台南市南區仁南街30號',          phone: '0978-678-901', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'B', lat: 22.9770, lng: 120.2150, status: 'pending', nearby: false },
+  { id: '73442B_15', displayId: '73442B', name: '吳宗翰',  address: '台南市南區南門路200號',         phone: '0989-789-012', count: 1, tag: '易碎', timeslot: 'pm', note: '',         zone: 'B', lat: 22.9840, lng: 120.2070, status: 'pending', nearby: false },
+  // C 安平區
+  { id: '73442C_16', displayId: '73442C', name: '劉淑慧',  address: '台南市安平區安平路600號',       phone: '0934-012-345', count: 2, tag: '貴重', timeslot: 'am', note: '',         zone: 'C', lat: 22.9900, lng: 120.1720, status: 'pending', nearby: false },
+  { id: '73442C_17', displayId: '73442C', name: '蔡建宏',  address: '台南市安平區永華路二段80號',   phone: '0945-123-456', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'C', lat: 22.9870, lng: 120.1780, status: 'pending', nearby: false },
+  { id: '73442C_18', displayId: '73442C', name: '楊志明',  address: '台南市安平區慶平路188號',       phone: '0956-234-567', count: 3, tag: '易碎', timeslot: 'am', note: '輕放',   zone: 'C', lat: 22.9920, lng: 120.1760, status: 'pending', nearby: false },
+  { id: '73442C_19', displayId: '73442C', name: '謝文凱',  address: '台南市安平區建平三街45號',     phone: '0967-345-678', count: 1, tag: '冷凍', timeslot: 'pm', note: '',         zone: 'C', lat: 22.9940, lng: 120.1800, status: 'pending', nearby: false },
+  { id: '73442C_20', displayId: '73442C', name: '林美華',  address: '台南市安平區效忠街22號',        phone: '0978-456-789', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'C', lat: 22.9858, lng: 120.1750, status: 'pending', nearby: false },
+  { id: '73442C_21', displayId: '73442C', name: '王淑真',  address: '台南市安平區安北路158號',       phone: '0989-567-890', count: 1, tag: '冷藏', timeslot: 'pm', note: '',         zone: 'C', lat: 22.9960, lng: 120.1820, status: 'pending', nearby: false },
+  { id: '73442C_22', displayId: '73442C', name: '陳志遠',  address: '台南市安平區郡平路100號',       phone: '0912-678-901', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'C', lat: 22.9845, lng: 120.1700, status: 'pending', nearby: false },
+  { id: '73442C_23', displayId: '73442C', name: '許明哲',  address: '台南市安平區漁光路88號',        phone: '0923-789-012', count: 1, tag: '易碎', timeslot: 'pm', note: '',         zone: 'C', lat: 22.9820, lng: 120.1680, status: 'pending', nearby: false },
+  // D 北區
+  { id: '73442D_24', displayId: '73442D', name: '林大偉',  address: '台南市北區長榮路一段158號',    phone: '0934-567-111', count: 3, tag: '普通', timeslot: 'am', note: '',         zone: 'D', lat: 23.0120, lng: 120.2180, status: 'pending', nearby: false },
+  { id: '73442D_25', displayId: '73442D', name: '黃建華',  address: '台南市北區和緯路二段88號',     phone: '0912-111-333', count: 1, tag: '易碎', timeslot: 'pm', note: '輕放',   zone: 'D', lat: 23.0080, lng: 120.2150, status: 'pending', nearby: false },
+  { id: '73442D_26', displayId: '73442D', name: '鄭淑美',  address: '台南市北區崇學路55號',          phone: '0923-222-444', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'D', lat: 23.0150, lng: 120.2220, status: 'pending', nearby: false },
+  { id: '73442D_27', displayId: '73442D', name: '陳志豪',  address: '台南市北區文賢路300號',         phone: '0934-333-555', count: 1, tag: '貴重', timeslot: 'pm', note: '',         zone: 'D', lat: 23.0060, lng: 120.2100, status: 'pending', nearby: false },
+  { id: '73442D_28', displayId: '73442D', name: '許建明',  address: '台南市北區勝利路一段40號',     phone: '0945-444-666', count: 3, tag: '冷凍', timeslot: 'am', note: '',         zone: 'D', lat: 23.0100, lng: 120.2250, status: 'pending', nearby: false },
+  { id: '73442D_29', displayId: '73442D', name: '吳雅文',  address: '台南市北區開元路250號',         phone: '0956-555-777', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'D', lat: 23.0180, lng: 120.2200, status: 'pending', nearby: false },
+  { id: '73442D_30', displayId: '73442D', name: '劉淑真',  address: '台南市北區海安路三段120號',    phone: '0967-666-888', count: 2, tag: '冷藏', timeslot: 'am', note: '',         zone: 'D', lat: 23.0040, lng: 120.2080, status: 'pending', nearby: false },
+  { id: '73442D_31', displayId: '73442D', name: '蔡明哲',  address: '台南市北區西門路四段88號',     phone: '0978-777-999', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'D', lat: 23.0020, lng: 120.2060, status: 'pending', nearby: false },
+  // E 東區
+  { id: '73442E_32', displayId: '73442E', name: '陳美麗',  address: '台南市東區裕農路456號',         phone: '0923-456-789', count: 1, tag: '冷凍', timeslot: 'pm', note: '',         zone: 'E', lat: 22.9990, lng: 120.2380, status: 'pending', nearby: false },
+  { id: '73442E_33', displayId: '73442E', name: '劉志明',  address: '台南市東區東門路一段258號',    phone: '0934-567-890', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'E', lat: 22.9950, lng: 120.2280, status: 'pending', nearby: false },
+  { id: '73442E_34', displayId: '73442E', name: '洪嘉偉',  address: '台南市東區崇德路123號',         phone: '0912-234-345', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'E', lat: 23.0010, lng: 120.2320, status: 'pending', nearby: false },
+  { id: '73442E_35', displayId: '73442E', name: '謝淑華',  address: '台南市東區東寧路88號',          phone: '0923-345-456', count: 3, tag: '貴重', timeslot: 'am', note: '請勿擠壓', zone: 'E', lat: 22.9970, lng: 120.2350, status: 'pending', nearby: false },
+  { id: '73442E_36', displayId: '73442E', name: '林俊賢',  address: '台南市東區平榮路55號',          phone: '0934-456-567', count: 1, tag: '冷凍', timeslot: 'pm', note: '',         zone: 'E', lat: 22.9930, lng: 120.2300, status: 'pending', nearby: false },
+  { id: '73442E_37', displayId: '73442E', name: '王淑慧',  address: '台南市東區富農街一段32號',     phone: '0945-567-678', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'E', lat: 23.0030, lng: 120.2400, status: 'pending', nearby: false },
+  { id: '73442E_38', displayId: '73442E', name: '吳建宏',  address: '台南市東區東平路200號',         phone: '0956-678-789', count: 1, tag: '易碎', timeslot: 'pm', note: '',         zone: 'E', lat: 22.9910, lng: 120.2260, status: 'pending', nearby: false },
+  { id: '73442E_39', displayId: '73442E', name: '張志偉',  address: '台南市東區後甲路89號',          phone: '0967-789-890', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'E', lat: 22.9880, lng: 120.2340, status: 'pending', nearby: false },
+  // F 仁德區
+  { id: '73442F_40', displayId: '73442F', name: '許雯婷',  address: '台南市仁德區中山路二段200號',  phone: '0978-890-901', count: 1, tag: '冷藏', timeslot: 'pm', note: '',         zone: 'F', lat: 22.9580, lng: 120.2100, status: 'pending', nearby: false },
+  { id: '73442F_41', displayId: '73442F', name: '黃俊賢',  address: '台南市仁德區仁義路88號',        phone: '0923-901-234', count: 1, tag: '冷藏', timeslot: 'pm', note: '',         zone: 'F', lat: 22.9540, lng: 120.2150, status: 'pending', nearby: false },
+  { id: '73442F_42', displayId: '73442F', name: '鄭雅惠',  address: '台南市仁德區文華路55號',        phone: '0912-890-123', count: 3, tag: '普通', timeslot: 'am', note: '',         zone: 'F', lat: 22.9560, lng: 120.2200, status: 'pending', nearby: false },
+  { id: '73442F_43', displayId: '73442F', name: '蔡淑華',  address: '台南市仁德區仁德一街30號',     phone: '0934-012-456', count: 2, tag: '易碎', timeslot: 'am', note: '',         zone: 'F', lat: 22.9520, lng: 120.2080, status: 'pending', nearby: false },
+  { id: '73442F_44', displayId: '73442F', name: '楊建宏',  address: '台南市仁德區德化街45號',        phone: '0945-123-567', count: 1, tag: '普通', timeslot: 'pm', note: '',         zone: 'F', lat: 22.9600, lng: 120.2180, status: 'pending', nearby: false },
+  { id: '73442F_45', displayId: '73442F', name: '謝志明',  address: '台南市仁德區保安路三段120號',  phone: '0956-234-678', count: 2, tag: '貴重', timeslot: 'am', note: '需本人', zone: 'F', lat: 22.9500, lng: 120.2050, status: 'pending', nearby: false },
+  { id: '73442F_46', displayId: '73442F', name: '林淑娟',  address: '台南市仁德區仁德路100號',       phone: '0967-345-789', count: 1, tag: '冷凍', timeslot: 'pm', note: '',         zone: 'F', lat: 22.9620, lng: 120.2230, status: 'pending', nearby: false },
+  { id: '73442F_47', displayId: '73442F', name: '王志遠',  address: '台南市仁德區中正路二段88號',   phone: '0978-456-890', count: 2, tag: '普通', timeslot: 'am', note: '',         zone: 'F', lat: 22.9480, lng: 120.2120, status: 'pending', nearby: false },
+];
+
+// 收貨訂單（第一趟結束後才加入）
+const allPickupOrders = [
+  { id: 'P73442A_0', displayId: 'P73442A', name: '全家便利商店中西店', address: '台南市中西區民族路二段100號', phone: '06-222-3456', count: 5, tag: '普通', timeslot: 'am', note: '', zone: 'A', lat: 22.9995, lng: 120.2025, type: 'pickup', status: 'pending', nearby: false },
+  { id: 'P73442A_1', displayId: 'P73442A', name: '7-ELEVEN水仙宮門市', address: '台南市中西區國華街三段130號', phone: '06-222-7890', count: 3, tag: '冷藏', timeslot: 'pm', note: '需核對件數', zone: 'A', lat: 22.9968, lng: 120.2012, type: 'pickup', status: 'pending', nearby: false },
+  { id: 'P73442B_0', displayId: 'P73442B', name: '全家便利商店南區店', address: '台南市南區健康路二段200號', phone: '06-263-1234', count: 4, tag: '普通', timeslot: 'am', note: '', zone: 'B', lat: 22.9810, lng: 120.2090, type: 'pickup', status: 'pending', nearby: false },
+  { id: 'P73442C_0', displayId: 'P73442C', name: '7-ELEVEN安平門市', address: '台南市安平區安平路550號', phone: '06-391-5678', count: 6, tag: '普通', timeslot: 'pm', note: '', zone: 'C', lat: 22.9895, lng: 120.1715, type: 'pickup', status: 'pending', nearby: false },
+  { id: 'P73442D_0', displayId: 'P73442D', name: '全家便利商店北區店', address: '台南市北區長榮路二段88號', phone: '06-281-2345', count: 3, tag: '冷凍', timeslot: 'am', note: '低溫保存', zone: 'D', lat: 23.0115, lng: 120.2185, type: 'pickup', status: 'pending', nearby: false },
+  { id: 'P73442E_0', displayId: 'P73442E', name: '7-ELEVEN東區門市', address: '台南市東區東門路一段300號', phone: '06-235-6789', count: 4, tag: '普通', timeslot: 'pm', note: '', zone: 'E', lat: 22.9945, lng: 120.2285, type: 'pickup', status: 'pending', nearby: false },
+];
