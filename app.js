@@ -320,7 +320,7 @@ function renderOrders() {
     if (!editMode) {
       if (currentTab === 'pending') {
         if (isPickup) {
-          rightBtnsHtml = '<div class="swipe-right-btns"><button class="swipe-btn pickup-done-btn" onclick="confirmDone(\'' + order.id + '\')">確認收貨</button></div>';
+          rightBtnsHtml = '<div class="swipe-right-btns"><button class="swipe-btn pickup-done-btn" onclick="confirmDone(\'' + order.id + '\')">已收貨</button></div>';
         } else if (order.absent) {
           rightBtnsHtml = '<div class="swipe-right-btns">'
             + '<button class="swipe-btn undo-btn" onclick="toggleSecond(\'' + order.id + '\')">撤銷</button>'
